@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Побег из школы · зомби TD</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            user-select: none;
+        }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(145deg, #1e2b3a 0%, #0f1a24 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .game-container {
+            background: #2c3e4f;
+            padding: 1.8rem 2rem 2rem;
+            border-radius: 3.5rem;
+            box-shadow: 0 20px 30px rgba(0,0,0,0.7), inset 2px 2px 5px rgba(255,255,240,0.1);
+            border: 1px solid #5f7f9f;
+        }
+        h2 {
+            text-align: center;
+            margin: 0 0 0.8rem 0;
+            font-weight: 400;
+            color: #f0e6d0;
+            text-shadow: 3px 3px 0 #1a262f;
+            letter-spacing: 2px;
+            word-break: break-word;
+        }
+        h2 span {
+            background: #4d2e1b;
+            padding: 0.2rem 1rem;
+            border-radius: 3rem;
+            font-size: 1.2rem;
+            display: inline-block;
+            border: 1px solid #b59e7c;
+        }
+        .board {
+            display: grid;
+            grid-template-columns: repeat(6, 70px);
+            grid-template-rows: repeat(6, 70px);
+            gap: 12px;
+            background: #3f301f;
+            padding: 20px;
+            border-radius: 40px;
+            box-shadow: inset 0 0 0 2px #6b4f32, 0 15px 10px #0b0f12;
+            margin-bottom: 20px;
+        }
+        .cell {
+            background-color: #6d8c9c;
+            background-image: radial-gradient(circle at 30% 30%, #bdd4db, #4e697a);
+            border-radius: 20px;
+            box-shadow: inset -3px -3px 6px #1f2e39, inset 3px 3px 6px #c0d9e8, 0 5px 0 #2f4230;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            transition: 0.1s ease;
+            color: #111;
+            text-shadow: 1px 1px 2px white;
+        }
+        /* тип клетки — выход */
+        .cell.exit {
+            background: #b58a4d;
+            box-shadow: inset -3px -3px 6px #6a4a24, inset 3px 3px 6px #ffdd99, 0 5px 0 #5e3e1f;
+        }
+        .cell.exit::after {
+            content: "🚪";
+            font-size: 2.2rem;
+            filter: drop-shadow(2px 2px 0 #3d2b12);
+        }
+        /* класс с другом (непроходим) */
+        .cell.friend {
+            background: #3f7842;
+            box-shadow: inset -3px -3px 6px #1f421f, inset 3px 3px 6px #a6e3a0, 0 5px 0 #235f2b;
+        }
+        .cell.friend::after {
+            content: "🧑‍🎓";
+            font-size: 2.4rem;
+            filter: drop-shadow(2px 2px 0 #1d3e1a);
+        }
+        /* игрок */
+        .cell.player {
+            background: #2f6c9e;
+            box-shadow: inset -3px -3px 6px #14364e, inset 3px 3px 6px #8bc5ff, 0 5px 0 #1c4160;
+        }
+        .cell.player::after {
+            content: "🦸";
+            font-size: 2.7rem;
+            filter: drop-shadow(2px 2px 0 #0b1f2e);
+        }
+        /* зомби */
+        .cell.zombie {
+            background: #5d4a3a;
+            box-shadow: inset -3px -3px 6px #2e241d, inset 3px 3px 6px #b48b6a, 0 5px 0 #453423;
+        }
+        .cell.zombie::after {
+            content: "🧟";
+            font-size: 2.6rem;
+            filter: drop-shadow(2px 2px 0 #231b14);
+        }
+        /* если одновременно игрок и зомби — упрощённо: приоритет игрока (но так не бывает при смерти) */
+        .cell.player.zombie { background: #b32e2e; }
+        .cell.player.zombie::after { content: "💀"; font-size: 2.7rem; }
+
+        /* пустая клетка (просто фон) */
+        .cell.empty::after {
+            content: "";
+        }
+
+        .stats-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1e2c38;
+            border-radius: 60px;
+            padding: 12px 25px;
+            color: #ebdbc1;
+            border: 2px solid #6f8fa2;
+            margin-bottom: 20px;
+            font-weight: bold;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .stats-panel div {
+            background: #0f1a21;
+            padding: 8px 22px;
+            border-radius: 40px;
+            font-size: 1.4rem;
+            box-shadow: inset 0 2px 5px #020608;
+        }
+        .controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+        .move-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .move-buttons button {
+            width: 75px;
+            height: 75px;
+            border-radius: 40px;
+            background: #384e5e;
+            border: none;
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #edd9b0;
+            cursor: pointer;
+            box-shadow: 0 8px 0 #1d2c35, 0 10px 15px black;
+            transition: 0.06s linear;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+        .move-buttons button:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #1d2c35, 0 5px 10px black;
+        }
+        .move-buttons button:disabled {
+            opacity: 0.4;
+            transform: translateY(4px);
+            box-shadow: 0 4px 0 #1d2c35;
+            cursor: not-allowed;
+        }
+        .restart-btn {
+            background: #b3644b;
+            border: none;
+            font-size: 1.9rem;
+            padding: 15px 35px;
+            border-radius: 50px;
+            font-weight: bold;
+            color: #fef3d8;
+            box-shadow: 0 8px 0 #6d3c2b, 0 10px 20px black;
+            cursor: pointer;
+            transition: 0.06s linear;
+            margin-top: 10px;
+            letter-spacing: 1px;
+        }
+        .restart-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #6d3c2b, 0 5px 10px black;
+        }
+        .status {
+            background: #2b1d13;
+            padding: 8px 30px;
+            border-radius: 40px;
+            font-size: 1.7rem;
+            color: #fadfbb;
+            text-align: center;
+            border: 2px solid #ad8a67;
+            margin-bottom: 10px;
+        }
+        footer {
+            font-size: 1rem;
+            color: #7f8f9f;
+            text-align: center;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <h2><span>🏚️ ШКОЛА ЗОМБИ 🧟</span></h2>
+    <div class="stats-panel">
+        <div>👟 Ход: <span id="turn-counter">0</span></div>
+        <div>🧟 Зомби: <span id="zombie-count">0</span></div>
+    </div>
+    <div id="board" class="board"></div>
+    <div id="status-message" class="status">🔹 Спасайся! Иди к выходу 🚪</div>
+    <div class="controls">
+        <div class="move-buttons">
+            <button id="move-up" title="вверх">⬆️</button>
+            <button id="move-left" title="влево">⬅️</button>
+            <button id="move-down" title="вниз">⬇️</button>
+            <button id="move-right" title="вправо">➡️</button>
+        </div>
+        <button class="restart-btn" id="restart-game">🔄 НОВАЯ ИГРА</button>
+    </div>
+    <footer>⚡ друзья в классах стреляют по соседям</footer>
+</div>
+
+<script>
+    (function() {
+        // ------ НАСТРОЙКИ ПОЛЯ ------ 
+        const ROWS = 6;
+        const COLS = 6;
+        
+        // начальные позиции (индексы от 0 до 5)
+        const EXIT = { x: 0, y: 0 };                // выход (дверь) левый верхний угол
+        const PLAYER_START = { x: 5, y: 5 };        // игрок стартует справа внизу
+        
+        // три друга — каждый в своём классе (клетки-классы непроходимы для всех)
+        const FRIENDS = [
+            { x: 1, y: 2 },   // друг №1
+            { x: 2, y: 4 },   // друг №2
+            { x: 4, y: 1 }    // друг №3
+        ];
+
+        // ------ ГЛОБАЛЬНОЕ СОСТОЯНИЕ ------
+        let player = { ...PLAYER_START };
+        let friends = FRIENDS.map(f => ({ ...f })); // копия
+        let zombies = [];               // массив зомби { x, y }
+        let gameActive = true;
+        let victory = false;
+        let turn = 0;
+
+        // вспомогательная для быстрой проверки "класс/друг"
+        function isFriendCell(x, y) {
+            return friends.some(f => f.x === x && f.y === y);
+        }
+
+        // проверка, занята ли клетка зомби
+        function isZombieAt(x, y) {
+            return zombies.some(z => z.x === x && z.y === y);
+        }
+
+        // является ли клетка свободной для передвижения игрока (не класс и в пределах)
+        function isWalkableForPlayer(x, y) {
+            if (x < 0 || x >= ROWS || y < 0 || y >= COLS) return false;
+            if (isFriendCell(x, y)) return false;   // в класс не войти
+            // на зомби наступать можно? нет — это мгновенная смерть, но проверка отдельно
+            return true;
+        }
+
+        // является ли клетка свободной для зомби (не класс и не другой зомби (на момент проверки))
+        function isFreeForZombie(x, y, excludeZombieIndex = -1) {
+            if (x < 0 || x >= ROWS || y < 0 || y >= COLS) return false;
+            if (isFriendCell(x, y)) return false;    // классы непроходимы
+            // проверяем других зомби (кроме самого себя, если индекс указан)
+            for (let i = 0; i < zombies.length; i++) {
+                if (i === excludeZombieIndex) continue;
+                if (zombies[i].x === x && zombies[i].y === y) return false;
+            }
+            return true;
+        }
+
+        // ------ АТАКА ДРУЗЕЙ (убить зомби рядом) -----
+        function friendsAttack() {
+            const toRemove = new Set(); // используем Set c индексами зомби (или строкой "x,y")
+            friends.forEach(f => {
+                // проверяем 4 соседние клетки
+                const neighbors = [
+                    { x: f.x - 1, y: f.y },
+                    { x: f.x + 1, y: f.y },
+                    { x: f.x, y: f.y - 1 },
+                    { x: f.x, y: f.y + 1 }
+                ];
+                neighbors.forEach(n => {
+                    if (n.x < 0 || n.x >= ROWS || n.y < 0 || n.y >= COLS) return;
+                    // ищем зомби с такими координатами
+                    for (let i = 0; i < zombies.length; i++) {
+                        if (zombies[i].x === n.x && zombies[i].y === n.y) {
+                            toRemove.add(i);
+                        }
+                    }
+                });
+            });
+            // удаляем помеченных зомби (с конца, чтобы не сбить индексы)
+            if (toRemove.size > 0) {
+                zombies = zombies.filter((_, idx) => !toRemove.has(idx));
+            }
+        }
+
+        // ------ ПОЯВЛЕНИЕ НОВОГО ЗОМБИ НА КРАЮ -----
+        function spawnZombieIfPossible() {
+            if (!gameActive || victory) return;
+            // собираем все свободные краевые клетки
+            const edgeCells = [];
+            for (let i = 0; i < ROWS; i++) {
+                for (let j = 0; j < COLS; j++) {
+                    // клетка на границе?
+                    if (i === 0 || i === ROWS-1 || j === 0 || j === COLS-1) {
+                        // не должна быть классом, не должна содержать зомби, игрока (исключим стартовую плотность)
+                        if (!isFriendCell(i, j) && !isZombieAt(i, j) && !(player.x === i && player.y === j)) {
+                            edgeCells.push({ x: i, y: j });
+                        }
+                    }
+                }
+            }
+            if (edgeCells.length === 0) return;
+            const randomIdx = Math.floor(Math.random() * edgeCells.length);
+            const pos = edgeCells[randomIdx];
+            zombies.push({ x: pos.x, y: pos.y });
+        }
+
+        // ------ ДВИЖЕНИЕ ВСЕХ ЗОМБИ К ИГРОКУ -----
+        function moveZombies() {
+            if (!gameActive || victory) return;
+            // двигаем каждого зомби по очереди (простая жадная стратегия)
+            // работаем с копией индексов, т.к. массив может меняться (но тут не добавляем/не удаляем)
+            for (let i = 0; i < zombies.length; i++) {
+                const z = zombies[i];
+                // направление к игроку
+                const dx = player.x - z.x;
+                const dy = player.y - z.y;
+
+                let candidates = [];
+                if (Math.abs(dx) > Math.abs(dy)) {
+                    // приоритет по x
+                    if (dx > 0) candidates.push({ x: z.x + 1, y: z.y }); // вниз
+                    else candidates.push({ x: z.x - 1, y: z.y });        // вверх
+                    if (dy > 0) candidates.push({ x: z.x, y: z.y + 1 }); // вправо
+                    else if (dy < 0) candidates.push({ x: z.x, y: z.y - 1 }); // влево
+                } else {
+                    // приоритет по y
+                    if (dy > 0) candidates.push({ x: z.x, y: z.y + 1 });
+                    else if (dy < 0) candidates.push({ x: z.x, y: z.y - 1 });
+                    if (dx > 0) candidates.push({ x: z.x + 1, y: z.y });
+                    else if (dx < 0) candidates.push({ x: z.x - 1, y: z.y });
+                }
+                // также добавим другие направления, если вектор нулевой (игрок рядом) — останутся кандидаты
+                if (candidates.length === 0) {
+                    // если игрок точно там же (но так не бывает), то ничего
+                    continue;
+                }
+
+                // выбираем первый подходящий ход
+                for (const cand of candidates) {
+                    if (cand.x < 0 || cand.x >= ROWS || cand.y < 0 || cand.y >= COLS) continue;
+                    // если клетка не класс и не занята другим зомби (кроме себя)
+                    if (!isFriendCell(cand.x, cand.y)) {
+                        // проверим, что там нет другого зомби (на текущий момент)
+                        let occupied = false;
+                        for (let j = 0; j < zombies.length; j++) {
+                            if (j === i) continue;
+                            if (zombies[j].x === cand.x && zombies[j].y === cand.y) {
+                                occupied = true;
+                                break;
+                            }
+                        }
+                        if (!occupied) {
+                            // двигаем
+                            zombies[i].x = cand.x;
+                            zombies[i].y = cand.y;
+                            break; // выходим из рассмотрения кандидатов
+                        }
+                    }
+                }
+            }
+        }
+
+        // ------ ПРОВЕРКА СТОЛКНОВЕНИЙ (игрок и зомби) -----
+        function checkPlayerCollision() {
+            return zombies.some(z => z.x === player.x && z.y === player.y);
+        }
+
+        // ------ ПРОВЕРКА ПОБЕДЫ -----
+        function checkVictory() {
+            return (player.x === EXIT.x && player.y === EXIT.y);
+        }
+
+        // ------ ОБНОВЛЕНИЕ ИНТЕРФЕЙСА -----
+        function renderBoard() {
+            const boardDiv = document.getElementById('board');
+            boardDiv.innerHTML = '';
+            for (let i = 0; i < ROWS; i++) {
+                for (let j = 0; j < COLS; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+
+                    // определим тип
+                    if (i === EXIT.x && j === EXIT.y) {
+                        cell.classList.add('exit');
+                    }
+                    if (isFriendCell(i, j)) {
+                        cell.classList.add('friend');
+                    }
+                    if (player.x === i && player.y === j) {
+                        cell.classList.add('player');
+                    }
+                    if (isZombieAt(i, j)) {
+                        cell.classList.add('zombie');
+                    }
+                    // если пусто — класс empty не добавляем, просто фон
+                    boardDiv.appendChild(cell);
+                }
+            }
+
+            // счётчики
+            document.getElementById('turn-counter').innerText = turn;
+            document.getElementById('zombie-count').innerText = zombies.length;
+            
+            const statusEl = document.getElementById('status-message');
+            if (!gameActive) {
+                if (victory) statusEl.innerHTML = '🎉 ТЫ ВЫБРАЛСЯ! ПОБЕДА! 🎉';
+                else statusEl.innerHTML = '💔 ТЫ СТАЛ ЗОМБИ... ПОРАЖЕНИЕ 💔';
+            } else {
+                statusEl.innerHTML = '🔹 Беги к выходу 🚪, друзья прикроют';
+            }
+        }
+
+        // ------ ПОЛНЫЙ ХОД ПОСЛЕ ПЕРЕМЕЩЕНИЯ ИГРОКА -----
+        function afterPlayerMove() {
+            if (!gameActive) return;
+
+            // 1. проверка на победу (игрок на выходе)
+            if (checkVictory()) {
+                victory = true;
+                gameActive = false;
+                renderBoard();
+                return;
+            }
+
+            // 2. проверка на поражение (стоим на зомби) — после хода игрока
+            if (checkPlayerCollision()) {
+                gameActive = false;
+                victory = false;
+                renderBoard();
+                return;
+            }
+
+            // 3. двигаем зомби
+            moveZombies();
+
+            // 4. проверка на поражение после движения зомби
+            if (checkPlayerCollision()) {
+                gameActive = false;
+                victory = false;
+                renderBoard();
+                return;
+            }
+
+            // 5. друзья атакуют (убивают зомби рядом)
+            friendsAttack();
+
+            // 6. снова проверка победы (после атаки мог освободиться выход, но игрок уже не на нём? проверяем всё равно)
+            if (checkVictory()) {
+                victory = true;
+                gameActive = false;
+                renderBoard();
+                return;
+            }
+
+            // 7. проверка поражения (после атаки друзей игрок мог остаться на зомби? но атака не двигает игрока, зомби рядом убиты, но если игрок был на зомби — уже проиграли ранее)
+            if (checkPlayerCollision()) {
+                gameActive = false;
+                victory = false;
+                renderBoard();
+                return;
+            }
+
+            // 8. спавн нового зомби (только если игра продолжается)
+            if (gameActive) {
+                spawnZombieIfPossible();
+            }
+
+            // финальный рендер
+            renderBoard();
+        }
+
+        // ------ ПЕРЕМЕЩЕНИЕ ИГРОКА (вызывается кнопками) -----
+        function attemptMove(dx, dy) {
+            if (!gameActive) return;
+
+            const newX = player.x + dx;
+            const newY = player.y + dy;
+
+            if (!isWalkableForPlayer(newX, newY)) return; // стена или класс
+
+            // если на клетке зомби — смерть, ход засчитывается? лучше сразу проигрыш
+            if (isZombieAt(newX, newY)) {
+                // игрок наступает на зомби — поражение
+                player.x = newX;
+                player.y = newY;
+                gameActive = false;
+                victory = false;
+                turn++;
+                renderBoard();
+                return;
+            }
+
+            // иначе перемещаем
+            player.x = newX;
+            player.y = newY;
+            turn++;
+
+            // выполняем послеходовые действия
+            afterPlayerMove();
+        }
+
+        // ------ ПЕРЕЗАПУСК ИГРЫ -----
+        function restartGame() {
+            player = { ...PLAYER_START };
+            friends = FRIENDS.map(f => ({ ...f }));
+            zombies = [];
+            gameActive = true;
+            victory = false;
+            turn = 0;
+            renderBoard();
+        }
+
+        // ------ ИНИЦИАЛИЗАЦИЯ И ОБРАБОТЧИКИ -----
+        window.addEventListener('load', () => {
+            restartGame(); // начальный рендер
+
+            document.getElementById('move-up').addEventListener('click', () => attemptMove(-1, 0));
+            document.getElementById('move-down').addEventListener('click', () => attemptMove(1, 0));
+            document.getElementById('move-left').addEventListener('click', () => attemptMove(0, -1));
+            document.getElementById('move-right').addEventListener('click', () => attemptMove(0, 1));
+
+            document.getElementById('restart-game').addEventListener('click', restartGame);
+
+            // отключаем кнопки если игра окончена (но они и так проверяют gameActive)
+        });
+    })();
+</script>
+</body>
+</html>
